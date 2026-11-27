@@ -5,19 +5,22 @@ Disciplina de Programação Orientada a Objetos (PROO), IFAL, professor Kenji Ka
 
 **Integrantes:** Amanda Nicolly Silva Cauponi, Luan Honório Santos Aguiar e Lucas Honório Santos Aguiar.
 
-## Etapa 1 de 6: primeira versão
+## Etapa 2 de 6: camadas e banco de dados
 
-Programa de terminal para cadastrar e listar equipamentos, com os dados guardados em uma lista na memória.
+O que mudou em relação à etapa 1:
 
-- `Equipamento`: classe abstrata com patrimônio e descrição.
-- `Notebook` e `Projetor`: herdam de Equipamento, cada um com seu prazo (polimorfismo).
-- `EquipamentoDAO`: guarda e lista os equipamentos (padrão DAO).
-- `Main`: menu no terminal.
+- Projeto organizado com Maven e separado em camadas: `view`, `businessobject` (BO), `valueobject` (VO) e `dataaccessobject` (DAO).
+- Banco de dados SQLite no lugar da lista em memória, com CRUD completo de equipamentos (cadastrar, listar, alterar e excluir).
+- Conexão com o banco usando o padrão **Singleton** (`util/ConexaoBD`).
+- Interface `Emprestavel`, implementada pela classe abstrata `Equipamento`.
+- Camada BO com validações e exceções próprias (`NegocioException` e `PersistenciaException`).
 
 ## Como executar
-Dentro desta pasta:
+Abra a pasta no IntelliJ ou no VS Code e execute a classe `Main`. Pelo terminal:
 
 ```bash
-javac *.java
-java Main
+mvn -q compile exec:java
 ```
+
+## Próxima etapa
+Usuários com perfis, login, mais categorias de equipamento e padrão Factory.
