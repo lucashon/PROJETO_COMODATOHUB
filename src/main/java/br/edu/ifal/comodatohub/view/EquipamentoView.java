@@ -1,107 +1,86 @@
 package br.edu.ifal.comodatohub.view;
 
 import br.edu.ifal.comodatohub.businessobject.EquipamentoBO;
-import br.edu.ifal.comodatohub.exception.NegocioException;
-import br.edu.ifal.comodatohub.exception.PersistenciaException;
+import br.edu.ifal.comodatohub.factory.EquipamentoFactory;
 import br.edu.ifal.comodatohub.valueobject.Equipamento;
+import br.edu.ifal.comodatohub.valueobject.Usuario;
 
 import java.util.List;
-import java.util.Scanner;
+import java.util.Map;
 
-/*
- * =====================================================================
- *  CAMADA VIEW (VISÃO) - A TELA DO SISTEMA
- * =====================================================================
- *  O que faz: mostra o menu, lê o que o usuário digita e exibe as
- *  mensagens.
- *
- *  O que NÃO faz: não tem regra de negócio e não tem SQL.
- *  Quando precisa de algo, ela pede para o BO.
- *
- *  Comparação: é o GARÇOM do restaurante. Anota o pedido do cliente
- *  e leva para dentro, mas não cozinha nada.
- * =====================================================================
- */
 public class EquipamentoView {
 
-    // Scanner: lê o que o usuário digita no teclado
-    private final Scanner entrada = new Scanner(System.in);
+    private final Usuario logado;
+    private final EquipamentoBO equipamentoBO = new EquipamentoBO();
 
-    // a tela só conversa com o BO (nunca direto com o DAO ou o banco)
-    private final EquipamentoBO bo = new EquipamentoBO();
+    public EquipamentoView(Usuario logado) {
+        this.logado = logado;
+    }
 
-    /** Mostra o menu e repete até o usuário escolher "0 - Sair". */
+    public void listarDisponiveis() {
+        Console.executar(() -> {
+            Console.titulo("EQUIPAMENTOS DISPONÍVEIS");
+            Console.imprimirLista(equipamentoBO.listarDisponiveis());
+        });
+    }
+
     public void menu() {
+        if (!logado.podeGerenciarEquipamentos()) {
+            System.out.println("Opção inválida.");
+            return;
+        }
         while (true) {
-            System.out.println();
-            System.out.println("=== ComodatoHub - Equipamentos ===");
-            System.out.println("1 - Listar");
+            Console.titulo("GERENCIAR EQUIPAMENTOS");
+            System.out.println("1 - Listar todos (por categoria)");
             System.out.println("2 - Cadastrar");
-            System.out.println("3 - Alterar descrição");
+            System.out.println("3 - Editar");
             System.out.println("4 - Excluir");
-            System.out.println("0 - Sair");
-            System.out.print("Opção: ");
-            String opcao = entrada.nextLine().trim();
-
-            // TRY-CATCH: se algo der errado, mostramos uma mensagem
-            // em vez de deixar o programa fechar com erro
-            try {
-                switch (opcao) {
-                    case "1" -> listar();
-                    case "2" -> cadastrar();
-                    case "3" -> alterar();
-                    case "4" -> excluir();
-                    case "0" -> { return; }
-                    default -> System.out.println("Opção inválida.");
-                }
-            } catch (NegocioException e) {
-                // erro de REGRA (ex.: campo vazio, categoria inválida)
-                System.out.println("[AVISO] " + e.getMessage());
-            } catch (PersistenciaException e) {
-                // erro no BANCO DE DADOS
-                System.out.println("[ERRO] " + e.getMessage());
-            } catch (NumberFormatException e) {
-                // usuário digitou letra onde era para digitar número
-                System.out.println("[AVISO] Digite um número válido.");
+            System.out.println("5 - Enviar para manutenção");
+            System.out.println("6 - Retornar da manutenção");
+            System.out.println("7 - Dar baixa");
+            System.out.println("0 - Voltar");
+            switch (Console.lerInt("Opção")) {
+                case 1 -> Console.executar(() -> {
+                    Map<String, List<Equipamento>> grupos = equipamentoBO.agruparPorCategoria();
+                    if (grupos.isEmpty()) {
+                        System.out.println("(nenhum equipamento)");
+                    }
+                    grupos.forEach((categoria, lista) -> {
+                        System.out.println("-- " + categoria + " (" + lista.size() + ")");
+                        lista.forEach(e -> System.out.println("   " + e));
+                    });
+                });
+                case 2 -> Console.executar(() -> {
+                    String categoria = Console.escolher("Categoria", EquipamentoFactory.CATEGORIAS);
+                    Equipamento e = equipamentoBO.cadastrar(logado, categoria,
+                            Console.lerTexto("Patrimônio"), Console.lerTexto("Descrição"), Console.lerTexto("Marca"));
+                    System.out.println("Cadastrado: " + e);
+                });
+                case 3 -> Console.executar(() -> {
+                    int id = Console.lerInt("ID do equipamento");
+                    System.out.println("Atual: " + equipamentoBO.buscar(id));
+                    equipamentoBO.atualizar(logado, id, Console.lerTexto("Nova descrição"), Console.lerTexto("Nova marca"));
+                    System.out.println("Equipamento atualizado.");
+                });
+                case 4 -> Console.executar(() -> {
+                    equipamentoBO.excluir(logado, Console.lerInt("ID do equipamento"));
+                    System.out.println("Equipamento excluído.");
+                });
+                case 5 -> Console.executar(() -> {
+                    equipamentoBO.enviarParaManutencao(logado, Console.lerInt("ID do equipamento"));
+                    System.out.println("Enviado para manutenção.");
+                });
+                case 6 -> Console.executar(() -> {
+                    equipamentoBO.retornarDaManutencao(logado, Console.lerInt("ID do equipamento"));
+                    System.out.println("Equipamento disponível novamente.");
+                });
+                case 7 -> Console.executar(() -> {
+                    equipamentoBO.darBaixa(logado, Console.lerInt("ID do equipamento"));
+                    System.out.println("Baixa registrada.");
+                });
+                case 0 -> { return; }
+                default -> System.out.println("Opção inválida.");
             }
         }
-    }
-
-    /** Opção 1: pede a lista ao BO e mostra cada equipamento. */
-    private void listar() throws PersistenciaException {
-        List<Equipamento> lista = bo.listar();
-        if (lista.isEmpty()) {
-            System.out.println("Nenhum equipamento cadastrado.");
-        }
-        // para cada equipamento da lista, imprime o toString() dele
-        lista.forEach(System.out::println);
-    }
-
-    /** Opção 2: lê os dados digitados e manda o BO cadastrar. */
-    private void cadastrar() throws NegocioException, PersistenciaException {
-        System.out.print("Categoria (NOTEBOOK ou PROJETOR): ");
-        String categoria = entrada.nextLine();
-        System.out.print("Patrimônio: ");
-        String patrimonio = entrada.nextLine();
-        System.out.print("Descrição: ");
-        String descricao = entrada.nextLine();
-        bo.cadastrar(categoria, patrimonio, descricao); // o BO valida antes de salvar
-        System.out.println("Equipamento cadastrado!");
-    }
-
-    /** Opção 3: lê o ID e a nova descrição e manda o BO alterar. */
-    private void alterar() throws NegocioException, PersistenciaException {
-        System.out.print("ID do equipamento: ");
-        int id = Integer.parseInt(entrada.nextLine().trim()); // converte texto em número
-        System.out.print("Nova descrição: ");
-        bo.alterarDescricao(id, entrada.nextLine());
-        System.out.println("Equipamento atualizado!");
-    }
-
-    /** Opção 4: lê o ID e manda o BO excluir. */
-    private void excluir() throws NegocioException, PersistenciaException {
-        System.out.print("ID do equipamento: ");
-        bo.excluir(Integer.parseInt(entrada.nextLine().trim()));
-        System.out.println("Equipamento excluído!");
     }
 }

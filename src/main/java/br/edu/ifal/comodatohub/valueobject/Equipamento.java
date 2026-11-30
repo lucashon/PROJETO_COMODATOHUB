@@ -1,57 +1,40 @@
 package br.edu.ifal.comodatohub.valueobject;
 
-/*
- * =====================================================================
- *  CAMADA VO (VALUE OBJECT) - CLASSE ABSTRATA Equipamento
- * =====================================================================
- *  O que é: a "classe mãe" de todos os equipamentos. Guarda o que
- *  todo equipamento tem em comum: id, patrimônio, descrição e status.
- *
- *  ABSTRATA: não dá para fazer "new Equipamento()", porque na empresa
- *  não existe um "equipamento genérico". Só existem Notebook, Projetor...
- *
- *  INTERFACE: ela "assina o contrato" Emprestavel (implements).
- *
- *  ENCAPSULAMENTO: os atributos são PRIVATE. Ninguém mexe neles
- *  direto; só pelos métodos get (ler) e set (alterar).
- *
- *  Comparação: é o PRATO do restaurante, o dado que passa entre
- *  o garçom (View), o gerente (BO) e o estoquista (DAO).
- * =====================================================================
+import java.time.LocalDate;
+
+/**
+ * Classe ABSTRATA que implementa a interface Emprestavel.
+ * Cada categoria define o próprio prazo de devolução (polimorfismo).
  */
 public abstract class Equipamento implements Emprestavel {
-
-    // ----- atributos (todos privados = encapsulamento) -----
     private int id;
     private String patrimonio;
     private String descricao;
-    private StatusEquipamento status = StatusEquipamento.DISPONIVEL; // todo equipamento começa disponível
+    private String marca;
+    private StatusEquipamento status = StatusEquipamento.DISPONIVEL;
+    private LocalDate dataAquisicao;
 
-    // CONSTRUTOR: obriga a informar patrimônio e descrição ao criar o objeto.
-    // É "protected" porque só as classes filhas (Notebook, Projetor) usam.
-    protected Equipamento(String patrimonio, String descricao) {
+    protected Equipamento(String patrimonio, String descricao, String marca) {
         this.patrimonio = patrimonio;
         this.descricao = descricao;
+        this.marca = marca;
+        this.dataAquisicao = LocalDate.now();
     }
 
-    // ----- métodos ABSTRATOS: cada filha é OBRIGADA a escrever o seu -----
-
-    /** Prazo de devolução em dias. Cada tipo de equipamento tem o seu. */
+    /** Prazo de devolução em dias, contado a partir da retirada (RN04). */
     public abstract int getPrazoMaximoDias();
 
-    /** Nome da categoria (NOTEBOOK, PROJETOR...). */
+    /** Categoria gravada no banco e usada pela EquipamentoFactory. */
     public abstract String getCategoria();
-
-    // ----- métodos do contrato Emprestavel -----
 
     @Override
     public void emprestar() {
-        status = StatusEquipamento.EMPRESTADO;
+        this.status = StatusEquipamento.EMPRESTADO;
     }
 
     @Override
     public void devolver() {
-        status = StatusEquipamento.DISPONIVEL;
+        this.status = StatusEquipamento.DISPONIVEL;
     }
 
     @Override
@@ -59,19 +42,21 @@ public abstract class Equipamento implements Emprestavel {
         return status == StatusEquipamento.DISPONIVEL;
     }
 
-    // ----- getters e setters -----
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
     public String getPatrimonio() { return patrimonio; }
+    public void setPatrimonio(String patrimonio) { this.patrimonio = patrimonio; }
     public String getDescricao() { return descricao; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
+    public String getMarca() { return marca; }
+    public void setMarca(String marca) { this.marca = marca; }
     public StatusEquipamento getStatus() { return status; }
     public void setStatus(StatusEquipamento status) { this.status = status; }
+    public LocalDate getDataAquisicao() { return dataAquisicao; }
+    public void setDataAquisicao(LocalDate d) { this.dataAquisicao = d; }
 
-    /** Texto mostrado quando o equipamento é impresso na tela. */
     @Override
     public String toString() {
-        return id + " - [" + getCategoria() + "] " + descricao + " (patrimônio " + patrimonio + ") - "
-                + status + " - prazo: " + getPrazoMaximoDias() + " dia(s)";
+        return String.format("%d - [%s] %s %s (patrimônio %s) - %s", id, getCategoria(), descricao, marca, patrimonio, status);
     }
 }

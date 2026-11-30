@@ -1,26 +1,22 @@
 package br.edu.ifal.comodatohub;
 
-import br.edu.ifal.comodatohub.view.EquipamentoView;
+import br.edu.ifal.comodatohub.exception.PersistenciaException;
+import br.edu.ifal.comodatohub.util.BancoDados;
+import br.edu.ifal.comodatohub.util.ConexaoBD;
+import br.edu.ifal.comodatohub.util.DadosIniciais;
+import br.edu.ifal.comodatohub.view.MenuPrincipalView;
 
-/*
- * =====================================================================
- *  CLASSE Main - PONTO DE PARTIDA DO SISTEMA
- * =====================================================================
- *  É a classe que executamos para abrir o programa.
- *  Ela só cria a tela (View) e mostra o menu. Todo o resto acontece
- *  a partir das escolhas que o usuário faz no menu.
- *
- *  Caminho de qualquer operação no sistema:
- *
- *      View  -->  BO  -->  DAO  -->  Banco de dados
- *     (tela)   (regras)  (SQL)      (arquivo .db)
- * =====================================================================
- */
 public class Main {
 
     public static void main(String[] args) {
-        // cria a tela de equipamentos e abre o menu
-        new EquipamentoView().menu();
-        System.out.println("Até logo!");
+        try {
+            BancoDados.criarTabelas();
+            DadosIniciais.popularSeVazio();
+            new MenuPrincipalView().iniciar();
+        } catch (PersistenciaException e) {
+            System.out.println("[ERRO] Não foi possível iniciar o banco de dados: " + e.getMessage());
+        } finally {
+            ConexaoBD.fechar();
+        }
     }
 }

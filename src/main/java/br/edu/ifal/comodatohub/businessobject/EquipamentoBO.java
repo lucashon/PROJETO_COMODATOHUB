@@ -1,101 +1,102 @@
 package br.edu.ifal.comodatohub.businessobject;
 
 import br.edu.ifal.comodatohub.dataaccessobject.EquipamentoDAO;
-import br.edu.ifal.comodatohub.exception.NegocioException;
-import br.edu.ifal.comodatohub.exception.PersistenciaException;
+import br.edu.ifal.comodatohub.exception.*;
+import br.edu.ifal.comodatohub.factory.EquipamentoFactory;
 import br.edu.ifal.comodatohub.valueobject.Equipamento;
-import br.edu.ifal.comodatohub.valueobject.Notebook;
-import br.edu.ifal.comodatohub.valueobject.Projetor;
+import br.edu.ifal.comodatohub.valueobject.StatusEquipamento;
+import br.edu.ifal.comodatohub.valueobject.Usuario;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
-/*
- * =====================================================================
- *  CAMADA BO (BUSINESS OBJECT) - AS REGRAS DE NEGÓCIO
- * =====================================================================
- *  O que faz: confere se os dados estão corretos ANTES de mandar
- *  para o banco. Se algo estiver errado, lança uma NegocioException
- *  com uma mensagem explicando o problema.
- *
- *  Regras desta versão:
- *   - patrimônio e descrição são obrigatórios;
- *   - a categoria precisa ser NOTEBOOK ou PROJETOR;
- *   - só dá para alterar ou excluir um equipamento que existe.
- *
- *  Comparação: é o GERENTE do restaurante. Confere se o pedido está
- *  certo antes de liberar para o estoque.
- *
- *  Por que as regras ficam aqui e não na tela?
- *  Porque assim elas valem para qualquer tela. Se um dia fizermos
- *  uma tela web, ela usa este mesmo BO e as regras continuam iguais.
- * =====================================================================
- */
-public class EquipamentoBO {
+public class EquipamentoBO extends BaseBO {
 
-    // o BO usa o DAO para acessar o banco
-    private final EquipamentoDAO dao = new EquipamentoDAO();
+    private final EquipamentoDAO equipamentoDAO = new EquipamentoDAO();
 
-    /**
-     * Valida os dados e cria o objeto certo (Notebook ou Projetor).
-     * Não acessa o banco: só monta o objeto.
-     *
-     * POLIMORFISMO: o método devolve o tipo "Equipamento" (a classe mãe),
-     * mas o objeto criado de verdade é um Notebook ou um Projetor.
-     */
-    public Equipamento criar(String categoria, String patrimonio, String descricao) throws NegocioException {
-        // regra: patrimônio obrigatório
-        if (patrimonio == null || patrimonio.isBlank()) {
-            throw new NegocioException("O patrimônio é obrigatório.");
-        }
-        // regra: descrição obrigatória
-        if (descricao == null || descricao.isBlank()) {
-            throw new NegocioException("A descrição é obrigatória.");
-        }
-        // escolhe qual classe criar de acordo com a categoria digitada
-        if ("NOTEBOOK".equalsIgnoreCase(categoria)) {
-            return new Notebook(patrimonio.trim(), descricao.trim());
-        }
-        if ("PROJETOR".equalsIgnoreCase(categoria)) {
-            return new Projetor(patrimonio.trim(), descricao.trim());
-        }
-        // regra: categoria precisa ser válida
-        throw new NegocioException("Categoria inválida: " + categoria);
-    }
-
-    /** CADASTRAR: primeiro valida (criar) e só depois manda o DAO salvar. */
-    public void cadastrar(String categoria, String patrimonio, String descricao)
+    public Equipamento cadastrar(Usuario executor, String categoria, String patrimonio, String descricao, String marca)
             throws NegocioException, PersistenciaException {
-        Equipamento novo = criar(categoria, patrimonio, descricao);
-        dao.inserir(novo);
+        exigirAdministrador(executor);
+        exigirTexto(patrimonio, "patrimônio");
+        exigirTexto(descricao, "descrição");
+        Set<String> patrimonios = equipamentoDAO.listarPatrimonios();
+        if (patrimonios.contains(patrimonio.trim().toUpperCase())) {
+            throw new DadosInvalidosException("Já existe um equipamento com o patrimônio " + patrimonio + ".");
+        }
+        Equipamento e = EquipamentoFactory.criar(categoria, patrimonio.trim(), descricao.trim(), marca);
+        equipamentoDAO.inserir(e);
+        return e;
     }
 
-    /** LISTAR: pede ao DAO todos os equipamentos do banco. */
-    public List<Equipamento> listar() throws PersistenciaException {
-        return dao.listarTodos();
-    }
-
-    /** BUSCAR: se o DAO não encontrar (null), avisa com uma exceção. */
     public Equipamento buscar(int id) throws NegocioException, PersistenciaException {
-        Equipamento e = dao.buscarPorId(id);
+        Equipamento e = equipamentoDAO.buscarPorId(id);
         if (e == null) {
-            throw new NegocioException("Equipamento " + id + " não encontrado.");
+            throw new RegistroNaoEncontradoException("Equipamento " + id + " não encontrado.");
         }
         return e;
     }
 
-    /** ALTERAR: confere a nova descrição, busca o equipamento e manda atualizar. */
-    public void alterarDescricao(int id, String novaDescricao) throws NegocioException, PersistenciaException {
-        if (novaDescricao == null || novaDescricao.isBlank()) {
-            throw new NegocioException("A descrição é obrigatória.");
-        }
-        Equipamento e = buscar(id);          // garante que existe
-        e.setDescricao(novaDescricao.trim());
-        dao.atualizar(e);
+    public List<Equipamento> listarTodos() throws PersistenciaException {
+        return equipamentoDAO.listarTodos();
     }
 
-    /** EXCLUIR: garante que o equipamento existe e manda apagar. */
-    public void excluir(int id) throws NegocioException, PersistenciaException {
+    public List<Equipamento> listarDisponiveis() throws PersistenciaException {
+        return equipamentoDAO.listarPorStatus(StatusEquipamento.DISPONIVEL);
+    }
+
+    /** Map categoria -> equipamentos (TreeMap deixa as categorias em ordem alfabética). */
+    public Map<String, List<Equipamento>> agruparPorCategoria() throws PersistenciaException {
+        Map<String, List<Equipamento>> grupos = new TreeMap<>();
+        for (Equipamento e : equipamentoDAO.listarTodos()) {
+            grupos.computeIfAbsent(e.getCategoria(), k -> new ArrayList<>()).add(e);
+        }
+        return grupos;
+    }
+
+    public void atualizar(Usuario executor, int id, String descricao, String marca)
+            throws NegocioException, PersistenciaException {
+        exigirAdministrador(executor);
+        exigirTexto(descricao, "descrição");
+        Equipamento e = buscar(id);
+        e.setDescricao(descricao.trim());
+        e.setMarca(marca);
+        equipamentoDAO.atualizar(e);
+    }
+
+    /** Exclui um equipamento cadastrado. */
+    public void excluir(Usuario executor, int id) throws NegocioException, PersistenciaException {
+        exigirAdministrador(executor);
         buscar(id);
-        dao.excluir(id);
+        equipamentoDAO.excluir(id);
+    }
+
+    public void enviarParaManutencao(Usuario executor, int id) throws NegocioException, PersistenciaException {
+        exigirAdministrador(executor);
+        Equipamento e = buscar(id);
+        if (!e.estaDisponivel()) {
+            throw new OperacaoNaoPermitidaException("Só é possível enviar para manutenção um equipamento DISPONIVEL.");
+        }
+        equipamentoDAO.atualizarStatus(e, StatusEquipamento.MANUTENCAO);
+    }
+
+    public void retornarDaManutencao(Usuario executor, int id) throws NegocioException, PersistenciaException {
+        exigirAdministrador(executor);
+        Equipamento e = buscar(id);
+        if (e.getStatus() != StatusEquipamento.MANUTENCAO) {
+            throw new OperacaoNaoPermitidaException("O equipamento não está em manutenção.");
+        }
+        equipamentoDAO.atualizarStatus(e, StatusEquipamento.DISPONIVEL);
+    }
+
+    public void darBaixa(Usuario executor, int id) throws NegocioException, PersistenciaException {
+        exigirAdministrador(executor);
+        Equipamento e = buscar(id);
+        if (e.getStatus() != StatusEquipamento.DISPONIVEL && e.getStatus() != StatusEquipamento.MANUTENCAO) {
+            throw new OperacaoNaoPermitidaException("Equipamento reservado ou emprestado não pode receber baixa.");
+        }
+        equipamentoDAO.atualizarStatus(e, StatusEquipamento.BAIXADO);
     }
 }
