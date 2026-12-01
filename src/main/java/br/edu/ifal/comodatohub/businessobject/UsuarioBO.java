@@ -1,5 +1,6 @@
 package br.edu.ifal.comodatohub.businessobject;
 
+import br.edu.ifal.comodatohub.dataaccessobject.EmprestimoDAO;
 import br.edu.ifal.comodatohub.dataaccessobject.SetorDAO;
 import br.edu.ifal.comodatohub.dataaccessobject.UsuarioDAO;
 import br.edu.ifal.comodatohub.exception.*;
@@ -13,6 +14,7 @@ public class UsuarioBO extends BaseBO {
 
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final SetorDAO setorDAO = new SetorDAO();
+    private final EmprestimoDAO emprestimoDAO = new EmprestimoDAO();
 
     public Usuario autenticar(String email, String senha) throws NegocioException, PersistenciaException {
         exigirTexto(email, "e-mail");
@@ -77,12 +79,15 @@ public class UsuarioBO extends BaseBO {
         usuarioDAO.atualizar(u);
     }
 
-    /** Exclui um usuário (não é permitido excluir a si mesmo). */
+    /** RN08: usuário com histórico de empréstimos não é excluído, apenas inativado. */
     public void excluir(Usuario executor, int id) throws NegocioException, PersistenciaException {
         exigirAdministrador(executor);
         buscar(id);
         if (executor.getId() == id) {
             throw new OperacaoNaoPermitidaException("Você não pode excluir o próprio usuário.");
+        }
+        if (emprestimoDAO.existePorUsuario(id)) {
+            throw new OperacaoNaoPermitidaException("Usuário possui empréstimos registrados. Use a inativação.");
         }
         usuarioDAO.excluir(id);
     }

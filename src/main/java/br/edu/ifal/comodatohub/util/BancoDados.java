@@ -32,7 +32,21 @@ public final class BancoDados {
                 + " marca TEXT,"
                 + " categoria TEXT NOT NULL,"
                 + " status TEXT NOT NULL,"
-                + " data_aquisicao TEXT)"
+                + " data_aquisicao TEXT)",
+            "CREATE TABLE IF NOT EXISTS emprestimo ("
+                + " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + " usuario_id INTEGER NOT NULL REFERENCES usuario(id),"
+                + " equipamento_id INTEGER NOT NULL REFERENCES equipamento(id),"
+                + " data_solicitacao TEXT NOT NULL,"
+                + " data_retirada TEXT,"
+                + " data_prevista TEXT,"
+                + " data_devolucao TEXT,"
+                + " renovacoes INTEGER NOT NULL DEFAULT 0,"
+                + " status TEXT NOT NULL,"
+                // dados da Ocorrencia (composição: ficam na mesma linha do empréstimo)
+                + " estado_devolucao TEXT,"
+                + " descricao_ocorrencia TEXT,"
+                + " data_ocorrencia TEXT)"
         };
         try (Statement st = ConexaoBD.getInstancia().getConexao().createStatement()) {
             for (String sql : sqls) {
@@ -45,6 +59,7 @@ public final class BancoDados {
 
     public static void limparTudo() throws PersistenciaException {
         try (Statement st = ConexaoBD.getInstancia().getConexao().createStatement()) {
+            st.execute("DELETE FROM emprestimo");
             st.execute("DELETE FROM usuario");
             st.execute("DELETE FROM equipamento");
             st.execute("DELETE FROM setor");

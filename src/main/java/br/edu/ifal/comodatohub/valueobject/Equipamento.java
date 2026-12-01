@@ -28,13 +28,21 @@ public abstract class Equipamento implements Emprestavel {
     public abstract String getCategoria();
 
     @Override
+    public void reservar() {
+        this.status = StatusEquipamento.RESERVADO;
+    }
+
+    @Override
     public void emprestar() {
         this.status = StatusEquipamento.EMPRESTADO;
     }
 
     @Override
-    public void devolver() {
-        this.status = StatusEquipamento.DISPONIVEL;
+    public void devolver(EstadoConservacao estado) {
+        // RN06: equipamento avariado vai direto para manutenção
+        this.status = (estado == EstadoConservacao.AVARIADO)
+                ? StatusEquipamento.MANUTENCAO
+                : StatusEquipamento.DISPONIVEL;
     }
 
     @Override

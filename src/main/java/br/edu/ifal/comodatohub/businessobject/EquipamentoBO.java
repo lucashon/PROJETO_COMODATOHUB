@@ -1,5 +1,6 @@
 package br.edu.ifal.comodatohub.businessobject;
 
+import br.edu.ifal.comodatohub.dataaccessobject.EmprestimoDAO;
 import br.edu.ifal.comodatohub.dataaccessobject.EquipamentoDAO;
 import br.edu.ifal.comodatohub.exception.*;
 import br.edu.ifal.comodatohub.factory.EquipamentoFactory;
@@ -16,6 +17,7 @@ import java.util.TreeMap;
 public class EquipamentoBO extends BaseBO {
 
     private final EquipamentoDAO equipamentoDAO = new EquipamentoDAO();
+    private final EmprestimoDAO emprestimoDAO = new EmprestimoDAO();
 
     public Equipamento cadastrar(Usuario executor, String categoria, String patrimonio, String descricao, String marca)
             throws NegocioException, PersistenciaException {
@@ -66,10 +68,13 @@ public class EquipamentoBO extends BaseBO {
         equipamentoDAO.atualizar(e);
     }
 
-    /** Exclui um equipamento cadastrado. */
+    /** RN08: equipamento com histórico não é excluído, apenas baixado. */
     public void excluir(Usuario executor, int id) throws NegocioException, PersistenciaException {
         exigirAdministrador(executor);
         buscar(id);
+        if (emprestimoDAO.existePorEquipamento(id)) {
+            throw new OperacaoNaoPermitidaException("Equipamento possui empréstimos registrados. Use a baixa.");
+        }
         equipamentoDAO.excluir(id);
     }
 
